@@ -1,5 +1,6 @@
 services:
   waterh:
+    image: ghcr.io/yazdipour/waterh-bridge:latest
     build: .
     restart: unless-stopped
     network_mode: host
@@ -11,3 +12,4 @@ services:
       - /var/run/dbus:/var/run/dbus
       - ./secrets.json:/run/secrets.json:ro
       - ./data:/data
+      - ./static/brand:/app/static/brand:ro

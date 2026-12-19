@@ -31,6 +31,8 @@ docker compose up -d --build
 
 Open http://localhost:8080 and log in with your WaterH account. SparkyFitness is under settings. Set `TZ` to the time zone of your bottle.
 
+To use the published image instead of building, run `docker compose pull` and then `docker compose up -d`. The image has no credentials or artwork, so `secrets.json` and `static/brand/` must be next to `docker-compose.yml`. Pushing a tag like `0.0.1` publishes a new image.
+
 ## Good to know
 
 - After uploading, the bottle's sip log is cleared, just like the phone app does. Keep the phone's Bluetooth off so it does not take sips first.
