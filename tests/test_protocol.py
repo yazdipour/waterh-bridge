@@ -56,3 +56,8 @@ def test_no_new_logs_reply_is_recognised():
     assert protocol.is_no_new_logs(bytes.fromhex("52500003020600"))
     assert not protocol.is_no_new_logs(bytes.fromhex("52500003020601"))
     assert not protocol.is_no_new_logs(bytes.fromhex("52540003020257"))
+
+
+def test_impossible_date_becomes_a_bad_record():
+    broken = bytes([26, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0])
+    assert protocol.parse_log_records(next_log_packet([broken]), 2) == [protocol.BadRecord(broken[:12].hex())]

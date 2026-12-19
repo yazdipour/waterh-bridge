@@ -67,5 +67,6 @@ class FakeScanner:
     def __init__(self, device=None):
         self.device = device
 
-    async def find(self):
+    async def find(self, known_address=None):
+        self.asked_for = known_address
         return self.device

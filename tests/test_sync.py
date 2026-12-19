@@ -1,5 +1,8 @@
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
+
+import httpx
+import pytest
 
 from waterh import protocol
 from waterh.sparky import SparkyPublisher
@@ -104,3 +107,40 @@ def test_logged_out_does_not_touch_the_bottle(tmp_path):
     bottle, result = run(store, api, [SIP])
     assert result is None
     assert bottle.writes == []
+
+
+def test_refill_only_batch_is_cleared_without_posting(tmp_path):
+    server, store, api = setup(tmp_path)
+    bottle, result = run(store, api, [REFILL])
+    assert server.posts() == []
+    assert cleared(bottle) == ["525000040306000d"]
+    assert result.error is None
+
+
+def test_record_with_impossible_date_is_kept_and_does_not_block_clearing(tmp_path):
+    server, store, api = setup(tmp_path)
+    broken = bytes([26, 0, 0, 0, 0, 0]) + SIP[6:]
+    bottle, result = run(store, api, [broken, SIP])
+    assert store.list_bad_records(MAC) == [broken[:12].hex()]
+    assert [log.amount_ml for log in store.list_logs(MAC)] == [100]
+    assert cleared(bottle) == ["525000040306001a"]
+
+
+def test_saved_bottle_is_the_only_one_looked_for(tmp_path):
+    server, store, api = setup(tmp_path)
+    store.save_bottle("saved-address", "waterh-boost-24oz", MAC)
+    scanner = FakeScanner()
+    asyncio.run(SyncService(store, api, SparkyPublisher(store), scanner).run())
+    assert scanner.asked_for == "saved-address"
+
+
+@pytest.mark.parametrize("reply", [
+    httpx.Response(200, text="<html>maintenance</html>"),
+    httpx.Response(200, json={"data": [{"amount": 1}]}),
+])
+def test_unexpected_server_reply_is_reported_not_raised(tmp_path, reply):
+    server, store, api = setup(tmp_path)
+    store.save_sparky("http://sparky.local", "key", date(2026, 1, 1))
+    server.transport.handler = lambda request: reply
+    result = asyncio.run(SyncService(store, api, SparkyPublisher(store), FakeScanner()).run())
+    assert result.sparky_error

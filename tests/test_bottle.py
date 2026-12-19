@@ -81,3 +81,11 @@ def test_bottle_is_left_alone_while_mac_is_unknown(tmp_path):
     fake, result = check(store, api, Device(MAC_UUID))
     assert "Log in" in result.error
     assert fake.writes == []
+
+
+def test_scanner_matches_only_the_saved_bottle_once_known():
+    matches = BottleScanner.matches
+    assert matches("AA", "WaterH-Boost", None)
+    assert matches("aa", "WaterH-Boost", "AA")
+    assert not matches("BB", "WaterH-Boost", "AA")
+    assert not matches("BB", "ShaPhone", None)
