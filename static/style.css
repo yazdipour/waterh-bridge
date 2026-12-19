@@ -1,0 +1,31 @@
+@font-face { font-family: Montserrat; src: url(brand/montserrat_medium.ttf); font-weight: 500; }
+@font-face { font-family: Montserrat; src: url(brand/montserrat_bold.ttf); font-weight: 700; }
+
+:root { --ink: #0d2b45; --muted: #52697d; --blue: #198bde; --deep: #004789; --mist: #eef6fc; --white: #fff; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--white); color: var(--ink); font: 500 16px/1.5 Montserrat, system-ui, sans-serif; }
+header, main { max-width: 36rem; margin: 0 auto; padding: 0 1.25rem; }
+header { display: flex; align-items: center; gap: .75rem; padding-top: 1rem; }
+header img { width: 2.25rem; height: 2.25rem; border-radius: .6rem; }
+header strong { margin-right: auto; }
+.today { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1.5rem 0;
+         padding: 1.5rem; background: var(--mist); border-radius: 1.5rem; }
+.today h2 { margin: 0 0 .75rem; font-size: clamp(1.75rem, 8vw, 2.75rem); line-height: 1.15; color: var(--deep); }
+.today p { margin: .15rem 0; color: var(--muted); font-size: .875rem; }
+.today img { height: 13rem; width: auto; max-width: 35%; object-fit: contain; }
+h3 { display: flex; justify-content: space-between; margin: 1.75rem 0 .25rem; font-size: 1rem; }
+h3 span { color: var(--blue); }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--mist);
+     font-variant-numeric: tabular-nums; }
+.login, .stack { display: grid; gap: .75rem; margin: 1.5rem 0; }
+input, button { font: inherit; border-radius: .75rem; padding: .7rem 1rem; }
+input { border: 1px solid #b7cbdc; }
+button { border: 0; background: var(--deep); color: var(--white); font-weight: 700; cursor: pointer; }
+.round { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+         border-radius: 50%; background: var(--mist); color: var(--deep); }
+.round svg { width: 1.3rem; height: 1.3rem; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.notice { color: #a3261b; }
+details { margin: 1.5rem 0; padding: 0 1rem; border: 1px solid #b7cbdc; border-radius: 1rem; }
+summary { padding: 1rem 0; font-weight: 700; cursor: pointer; }
