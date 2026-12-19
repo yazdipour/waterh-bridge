@@ -1,0 +1,13 @@
+services:
+  waterh:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: Europe/Berlin
+      SECRETS_PATH: /run/secrets.json
+      DB_PATH: /data/waterh.db
+    volumes:
+      - /var/run/dbus:/var/run/dbus
+      - ./secrets.json:/run/secrets.json:ro
+      - ./data:/data
