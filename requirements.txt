@@ -1,0 +1,7 @@
+bleak
+fastapi
+uvicorn
+httpx
+python-multipart
+tzdata
+pytest
