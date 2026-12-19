@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-import pytest
 from fastapi.testclient import TestClient
 
 import app
@@ -289,30 +288,6 @@ def test_logged_out_settings_hide_account_data(tmp_path):
     assert "SparkyFitness" not in page and "Bottle" not in page
     response = client.post("/settings/sparky", data={"url": "http://sparky.local", "token": "key"})
     assert response.status_code == 401
-
-
-def protected(tmp_path):
-    store = Store(tmp_path / "w.db")
-    api = WaterHApi("cid", "secret", store, "Europe/Berlin", transport=FakeServer().transport)
-    service = SyncService(store, api, SparkyPublisher(store), FakeScanner())
-    return TestClient(WebApp(service, interval=0, password="s3cret").app)
-
-
-def test_password_protects_every_page(tmp_path):
-    client = protected(tmp_path)
-    for path in ("/", "/settings", "/api/status", "/api/logs", "/static/style.css"):
-        response = client.get(path)
-        assert response.status_code == 401
-        assert response.headers["WWW-Authenticate"].startswith("Basic")
-    assert client.get("/", auth=("any", "wrong")).status_code == 401
-    assert client.get("/", auth=("any", "s3cret")).status_code == 200
-
-
-def test_listening_on_the_network_requires_a_password():
-    with pytest.raises(SystemExit):
-        app.require_password("0.0.0.0", None)
-    app.require_password("0.0.0.0", "s3cret")
-    app.require_password("127.0.0.1", None)
 
 
 def test_other_drinks_count_only_their_water(tmp_path):

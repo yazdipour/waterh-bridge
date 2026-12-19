@@ -17,21 +17,14 @@ You need a Linux host with Bluetooth and BlueZ.
    curl -O https://raw.githubusercontent.com/yazdipour/waterh-bridge/main/docker-compose.yml
    ```
 
-2. Set the web page password, and set `TZ` in `docker-compose.yml` to the time zone of your bottle:
+2. Set `TZ` in `docker-compose.yml` to the time zone of your bottle, then start:
 
    ```sh
-   echo 'WEB_PASSWORD=choose-a-password' > .env
-   ```
-
-3. Log in to the registry if the image is private, using a GitHub token with `read:packages`, then start:
-
-   ```sh
-   docker login ghcr.io
    docker compose pull
    docker compose up -d --no-build
    ```
 
-4. Open `http://<host>:8080`. The browser asks for the password (any user name). Then log in with your WaterH account. SparkyFitness is under settings.
+3. Open `http://<host>:8080` and log in with your WaterH account. SparkyFitness is under settings.
 
 The image has no WaterH artwork. To show it, create `static/brand/` as described below and copy it next to `docker-compose.yml`.
 
@@ -61,7 +54,7 @@ python3 -m venv .venv
 ### Build the image
 
 ```sh
-WEB_PASSWORD=choose-a-password docker compose up -d --build
+docker compose up -d --build
 ```
 
 To publish from a fork: store the content of `secrets.json` as the Actions secret `WATERH_SECRETS`, point `image:` at your registry, and push a tag.
@@ -86,4 +79,4 @@ The protocol was worked out from the decompiled Android app and checked against 
 - After uploading, the bottle's sip log is cleared, just like the phone app does. Keep the phone's Bluetooth off so it does not take sips first.
 - The first `WaterH` bottle found is saved and only that one is read afterwards. Use "Forget bottle" in settings to replace it.
 - The bottle is checked every 15 minutes (`SYNC_INTERVAL`, in seconds).
-- A password is required when listening beyond localhost. Traffic is plain HTTP and keys are stored unencrypted in `data/`, so do not expose it to the internet.
+- The web page has no password and keys are stored unencrypted in `data/`. Do not expose it to the internet.

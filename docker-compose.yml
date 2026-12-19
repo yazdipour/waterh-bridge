@@ -7,7 +7,6 @@ services:
     environment:
       TZ: Europe/Berlin
       DB_PATH: /data/waterh.db
-      WEB_PASSWORD: ${WEB_PASSWORD:?set WEB_PASSWORD}
     volumes:
       - /var/run/dbus:/var/run/dbus
       - ./data:/data

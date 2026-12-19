@@ -1,8 +1,5 @@
 import asyncio
-import base64
-import binascii
 import logging
-import secrets
 import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -11,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from waterh import views
@@ -23,16 +20,14 @@ STATIC = Path(__file__).resolve().parents[1] / "static"
 
 
 class WebApp:
-    def __init__(self, service: SyncService, interval: float, password: str | None = None):
+    def __init__(self, service: SyncService, interval: float):
         self.service = service
         self.api = service.api
         self.store = service.store
         self.interval = interval
-        self.password = password
         self.app = FastAPI(lifespan=self._lifespan)
         self.app.mount("/static", StaticFiles(directory=STATIC), name="static")
         self.app.middleware("http")(self._reject_cross_site)
-        self.app.middleware("http")(self._require_password)
         get, post = self.app.get, self.app.post
         get("/", response_class=HTMLResponse)(self.index)
         get("/settings", response_class=HTMLResponse)(self.settings)
@@ -61,19 +56,6 @@ class WebApp:
             except Exception:
                 logging.exception("background sync failed")
             await asyncio.sleep(self.interval)
-
-    async def _require_password(self, request: Request, call_next):
-        if self.password and not self._has_password(request.headers.get("authorization", "")):
-            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="WaterH"'})
-        return await call_next(request)
-
-    def _has_password(self, header: str) -> bool:
-        scheme, _, encoded = header.partition(" ")
-        try:
-            given = base64.b64decode(encoded).partition(b":")[2]
-        except binascii.Error:
-            return False
-        return scheme.lower() == "basic" and secrets.compare_digest(given, self.password.encode())
 
     async def _reject_cross_site(self, request: Request, call_next):
         origin = request.headers.get("origin")
