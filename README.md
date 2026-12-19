@@ -64,7 +64,7 @@ gh secret set WATERH_SECRETS < secrets.json
 git tag 0.0.1 && git push origin 0.0.1
 ```
 
-The image contains those credentials, so keep the package private.
+The image contains those credentials.
 
 ### How it works
 
