@@ -2,7 +2,7 @@ import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
-import protocol
+from waterh import protocol
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS water_log (

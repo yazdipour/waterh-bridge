@@ -3,8 +3,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-import protocol
-from store import Store
+from waterh import protocol
+from waterh.store import Store
 
 BASE_URL = "https://api.waterh.com"
 TOKEN_PATH = "/account/oauth/token/"

@@ -4,25 +4,30 @@ from zoneinfo import ZoneInfo
 from fastapi.testclient import TestClient
 
 import app
-import protocol
-from app import create_app
-from store import Store
+from waterh import protocol
+from waterh.store import Store
 from tests.fake_sparky import FakeSparky
-from tests.fakes import FakeServer
-from waterh_api import WaterHApi
+from tests.fakes import FakeBottle, FakeScanner, FakeServer
+from waterh.sparky import SparkyPublisher
+from waterh.sync import SyncService
+from waterh.web import WebApp
+from waterh.waterh_api import WaterHApi
 
 
-def make(tmp_path, sparky_server=None):
+class Device:
+    address = "AA:BB:CC:DD:EE:FF"
+    name = "WaterH-Boost-24oz"
+
+
+def make(tmp_path, sparky_server=None, **bottle_fakes):
     server = FakeServer()
     store = Store(tmp_path / "w.db")
     api = WaterHApi("cid", "secret", store, "Europe/Berlin", transport=server.transport)
 
-    async def fake_sync():
-        return {"cleared": False, "error": None, "status": None, "new_logs": 0}
-
     transport = sparky_server.transport if sparky_server else None
-    app = create_app(store, api, fake_sync, interval=0, sparky_transport=transport)
-    return TestClient(app), server
+    options = {"scanner": FakeScanner(), **bottle_fakes}
+    service = SyncService(store, api, SparkyPublisher(store, transport), **options)
+    return TestClient(WebApp(service, interval=0).app), server
 
 
 def test_front_page_shows_login_form_when_logged_out(tmp_path):
@@ -191,7 +196,8 @@ def test_sync_sends_todays_history_to_sparkyfitness(tmp_path):
 
 def test_sparkyfitness_failure_is_shown(tmp_path):
     sparky_server = FakeSparky()
-    client, server = make(tmp_path, sparky_server)
+    bottle = FakeBottle([bytes.fromhex("52500003020600")])
+    client, server = make(tmp_path, sparky_server, scanner=FakeScanner(Device()), client_factory=bottle, settle=0)
     server.history = [entry(145)]
     client.post("/login", data={"email": "me@example.com", "password": "pw"})
     connect(client)

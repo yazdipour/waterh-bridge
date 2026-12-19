@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
-import protocol
-from store import Store
+from waterh import protocol
+from waterh.store import Store
 
 
 def log(hour: int, amount: int, is_drink: bool = True) -> protocol.WaterLog:

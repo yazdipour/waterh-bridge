@@ -3,18 +3,6 @@ from datetime import datetime
 RECORD_SIZE = 13
 
 
-def status_packet(battery=87, charging=False, firmware=0x0113, clock=(26, 12, 19, 10, 30, 5)) -> bytes:
-    packet = bytearray(48)
-    packet[0:2] = b"RP"
-    packet[2] = 0
-    packet[3] = 39
-    packet[6] = battery
-    packet[9:15] = bytes(clock)
-    packet[25:27] = firmware.to_bytes(2, "big")
-    packet[31] = 1 if charging else 0
-    return bytes(packet)
-
-
 def record(at: datetime, amount_ml: int, tds: int = 0, temperature: int = 0, is_drink: bool = True) -> bytes:
     return (
         bytes([at.year - 2000, at.month, at.day, at.hour, at.minute, at.second])

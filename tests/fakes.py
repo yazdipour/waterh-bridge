@@ -2,12 +2,11 @@ import json
 
 import httpx
 
-import protocol
+from waterh import protocol
 
 
 class FakeBottle:
-    def __init__(self, status: bytes, log_packets: list[bytes]):
-        self.status = status
+    def __init__(self, log_packets: list[bytes]):
         self.log_packets = log_packets
         self.writes: list[bytes] = []
         self.callback = None
@@ -30,7 +29,6 @@ class FakeBottle:
         assert char == protocol.WRITE_CHAR
         self.writes.append(bytes(data))
         if data == protocol.REQUEST_WATER_LOGS:
-            self.callback(None, bytearray(self.status))
             for packet in self.log_packets:
                 self.callback(None, bytearray(packet))
 
@@ -63,3 +61,11 @@ class FakeServer:
 
     def posts(self) -> list[dict]:
         return [json.loads(r.content) for r in self.requests if r.url.path == "/account/7/log" and r.method == "POST"]
+
+
+class FakeScanner:
+    def __init__(self, device=None):
+        self.device = device
+
+    async def find(self):
+        return self.device

@@ -4,10 +4,10 @@ from datetime import datetime
 
 import pytest
 
-import protocol
-from store import Store
+from waterh import protocol
+from waterh.store import Store
 from tests.fakes import FakeServer
-from waterh_api import ApiError, WaterHApi
+from waterh.waterh_api import ApiError, WaterHApi
 
 
 def make(tmp_path, server: FakeServer) -> WaterHApi:
