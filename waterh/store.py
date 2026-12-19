@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS water_log (
     posted INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (account, address, at, amount_ml, is_drink)
 );
+CREATE TABLE IF NOT EXISTS bad_record (
+    account INTEGER NOT NULL,
+    address TEXT NOT NULL,
+    raw TEXT NOT NULL,
+    PRIMARY KEY (account, address, raw)
+);
 CREATE TABLE IF NOT EXISTS token (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     access_token TEXT NOT NULL,
@@ -143,3 +149,21 @@ class Store:
             "SELECT address, name, mac FROM bottle WHERE account = ?", (self.account(),)
         ).fetchone()
         return dict(zip(("address", "name", "mac"), row)) if row else None
+
+    def clear_bottle(self):
+        with self.connection:
+            self.connection.execute("DELETE FROM bottle WHERE account = ?", (self.account(),))
+
+    def save_bad_records(self, address: str, records: list[protocol.BadRecord]):
+        account = self.account()
+        with self.connection:
+            self.connection.executemany(
+                "INSERT OR IGNORE INTO bad_record VALUES (?, ?, ?)",
+                [(account, address, record.raw) for record in records],
+            )
+
+    def list_bad_records(self, address: str) -> list[str]:
+        rows = self.connection.execute(
+            "SELECT raw FROM bad_record WHERE account = ? AND address = ?", (self.account(), address)
+        )
+        return [raw for (raw,) in rows]

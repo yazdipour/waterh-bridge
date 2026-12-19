@@ -31,9 +31,14 @@ class WaterHApi:
 
     async def login(self, email: str, password: str):
         body = await self._token({"email": email, "password": password, "grant_type": "password"})
-        self.store.save_tokens(body["access_token"], body["refresh_token"], body["user"]["id"])
+        try:
+            self.store.save_tokens(body["access_token"], body["refresh_token"], body["user"]["id"])
+        except (KeyError, TypeError) as error:
+            raise ApiError(f"unexpected login reply: {error!r}") from error
 
     async def post_logs(self, mac: str, source_id: str, logs: list[protocol.WaterLog]):
+        if not any(log.is_drink for log in logs):
+            return
         payload = {
             "data": [
                 {
@@ -53,7 +58,11 @@ class WaterHApi:
 
     async def get_logs(self, start: int, end: int, period: str = "daily") -> dict:
         params = {"period": period, "date_finished_from": start, "date_finished_to": end}
-        return (await self._authorized("GET", params=params)).json()
+        response = await self._authorized("GET", params=params)
+        try:
+            return response.json()
+        except ValueError as error:
+            raise ApiError("the server did not reply with JSON") from error
 
     async def _token(self, payload: dict) -> dict:
         try:
@@ -61,7 +70,7 @@ class WaterHApi:
                 response = await client.post(TOKEN_PATH, json={**payload, **self.credentials})
                 response.raise_for_status()
                 return response.json()
-        except httpx.HTTPError as error:
+        except (httpx.HTTPError, ValueError) as error:
             raise ApiError(str(error)) from error
 
     async def _refresh(self):

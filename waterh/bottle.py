@@ -1,6 +1,6 @@
 import asyncio
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from bleak import BleakClient, BleakScanner
 
@@ -9,12 +9,21 @@ from waterh import protocol
 
 @dataclass
 class ReadResult:
-    logs: list[protocol.WaterLog]
-    expected: int | None
+    logs: list[protocol.WaterLog] = field(default_factory=list)
+    bad: list[protocol.BadRecord] = field(default_factory=list)
+    expected: int | None = None
+
+    @property
+    def total(self) -> int:
+        return len(self.logs) + len(self.bad)
 
     @property
     def complete(self) -> bool:
-        return len(self.logs) == self.expected
+        return self.total == self.expected
+
+    def add(self, records: list):
+        for record in records:
+            (self.bad if isinstance(record, protocol.BadRecord) else self.logs).append(record)
 
 
 class BottleScanner:
@@ -22,9 +31,16 @@ class BottleScanner:
     def is_waterh(name: str | None) -> bool:
         return bool(name) and name.startswith("WaterH")
 
-    async def find(self):
+    @classmethod
+    def matches(cls, address: str, name: str | None, known_address: str | None) -> bool:
+        if known_address:
+            return address.upper() == known_address.upper()
+        return cls.is_waterh(name)
+
+    async def find(self, known_address: str | None = None):
         return await BleakScanner.find_device_by_filter(
-            lambda device, advert: self.is_waterh(advert.local_name or device.name), timeout=10
+            lambda device, advert: self.matches(device.address, advert.local_name or device.name, known_address),
+            timeout=10,
         )
 
 
@@ -36,12 +52,12 @@ class Bottle:
         self.timeout = timeout
 
     async def read(self, on_complete=None) -> ReadResult:
-        result = ReadResult([], None)
+        result = ReadResult()
         done = asyncio.Event()
 
         def on_packet(_, packet: bytearray):
             self._collect(result, bytes(packet))
-            if result.expected is not None and len(result.logs) >= result.expected:
+            if result.expected is not None and result.total >= result.expected:
                 done.set()
 
         async with self.client_factory(self.device) as client:
@@ -53,8 +69,8 @@ class Bottle:
             except asyncio.TimeoutError:
                 pass
             if on_complete and result.complete:
-                if await on_complete(result.logs) and result.logs:
-                    await client.write_gatt_char(protocol.WRITE_CHAR, protocol.clear_logs_command(len(result.logs)))
+                if await on_complete(result) and result.total:
+                    await client.write_gatt_char(protocol.WRITE_CHAR, protocol.clear_logs_command(result.total))
                     await asyncio.sleep(self.settle)
         return result
 
@@ -65,6 +81,6 @@ class Bottle:
             result.expected = 0
         elif protocol.is_first_log_packet(data):
             result.expected = protocol.expected_log_count(data)
-            result.logs.extend(protocol.parse_log_records(data, 6))
+            result.add(protocol.parse_log_records(data, 6))
         elif protocol.is_next_log_packet(data):
-            result.logs.extend(protocol.parse_log_records(data, 2))
+            result.add(protocol.parse_log_records(data, 2))

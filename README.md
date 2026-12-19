@@ -6,41 +6,84 @@ Unofficial project, not affiliated with WaterH. Tested with one Boost 24oz (firm
 
 <img src="docs/screenshot.png" alt="Today's water total and sip history" width="360">
 
-## Setup
+## 1. Run with Docker Compose
 
-The app's API credentials and artwork are not in this repository. Extract them from your own copy of the WaterH Android APK (needs [jadx](https://github.com/skylot/jadx)):
+You need a Linux host with Bluetooth and BlueZ.
+
+1. Download the compose file:
+
+   ```sh
+   mkdir waterh-bridge && cd waterh-bridge
+   curl -O https://raw.githubusercontent.com/yazdipour/waterh-bridge/main/docker-compose.yml
+   ```
+
+2. Set the web page password, and set `TZ` in `docker-compose.yml` to the time zone of your bottle:
+
+   ```sh
+   echo 'WEB_PASSWORD=choose-a-password' > .env
+   ```
+
+3. Log in to the registry if the image is private, using a GitHub token with `read:packages`, then start:
+
+   ```sh
+   docker login ghcr.io
+   docker compose pull
+   docker compose up -d --no-build
+   ```
+
+4. Open `http://<host>:8080`. The browser asks for the password (any user name). Then log in with your WaterH account. SparkyFitness is under settings.
+
+The image has no WaterH artwork. To show it, create `static/brand/` as described below and copy it next to `docker-compose.yml`.
+
+## 2. Develop and rebuild it yourself
+
+### Get the app credentials and artwork
+
+They are not in this repository. Extract them from your own copy of the WaterH Android app with [jadx](https://github.com/skylot/jadx) installed:
 
 ```sh
-adb shell pm path com.waterh   # find base.apk, then adb pull it
+adb shell pm path com.waterh        # prints the path of base.apk
+adb pull <that path> base.apk
 python3 tools/extract_apk.py base.apk
 ```
 
-## Run
+This writes `secrets.json` and `static/brand/`.
+
+### Run and test
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python app.py             # http://localhost:8080
+.venv/bin/python -m pytest
 ```
 
-Or on a Linux host with BlueZ (the Docker setup has not been tested yet):
+### Build the image
 
 ```sh
-docker compose up -d --build
+WEB_PASSWORD=choose-a-password docker compose up -d --build
 ```
 
-Open http://localhost:8080 and log in with your WaterH account. SparkyFitness is under settings. Set `TZ` to the time zone of your bottle.
+To publish from a fork: store the content of `secrets.json` as the Actions secret `WATERH_SECRETS`, point `image:` at your registry, and push a tag.
 
-To use the published image instead of building, run `docker compose pull` and then `docker compose up -d`. The image includes the app credentials from the `WATERH_SECRETS` Actions secret, so keep the package private. It has no artwork, so put `static/brand/` next to `docker-compose.yml`. Pushing a tag like `0.0.1` publishes a new image.
+```sh
+gh secret set WATERH_SECRETS < secrets.json
+git tag 0.0.1 && git push origin 0.0.1
+```
+
+The image contains those credentials, so keep the package private.
+
+### How it works
+
+- `waterh/bottle.py` finds and reads the bottle. `waterh/protocol.py` holds the packet format.
+- `waterh/sync.py` runs one check: read, save, upload, clear, send to SparkyFitness.
+- `waterh/web.py` and `waterh/views.py` are the web page.
+
+The protocol was worked out from the decompiled Android app and checked against a real bottle.
 
 ## Good to know
 
 - After uploading, the bottle's sip log is cleared, just like the phone app does. Keep the phone's Bluetooth off so it does not take sips first.
+- The first `WaterH` bottle found is saved and only that one is read afterwards. Use "Forget bottle" in settings to replace it.
 - The bottle is checked every 15 minutes (`SYNC_INTERVAL`, in seconds).
-- The web page has no password and keys are stored unencrypted in `data/`. Do not expose it to the internet.
-
-## Test
-
-```sh
-.venv/bin/python -m pytest
-```
+- A password is required when listening beyond localhost. Traffic is plain HTTP and keys are stored unencrypted in `data/`, so do not expose it to the internet.

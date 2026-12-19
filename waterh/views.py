@@ -66,9 +66,12 @@ def render_settings(logged_in: bool, sparky_url: str | None, mac: str | None, me
                       '<input name="token" type="password" placeholder="API key" aria-label="SparkyFitness API key"'
                       ' autocomplete="off" required><button>Save</button></form>')
     opened = " open" if message else ""
+    bottle_box = "<p>No bottle found yet</p>" if not mac else (
+        f"<p>MAC {escape(mac)}</p>"
+        '<form class="stack" method="post" action="/settings/bottle/forget"><button>Forget bottle</button></form>')
     return layout("Settings", back,
                   f"{notice}<details{opened}><summary>SparkyFitness</summary>{sparky_box}</details>"
-                  f"<h3>Bottle</h3><p>{f'MAC {escape(mac)}' if mac else 'No bottle found yet'}</p>"
+                  f"<h3>Bottle</h3>{bottle_box}"
                   f"<h3>WaterH account</h3>{account}")
 
 

@@ -6,8 +6,8 @@ from datetime import datetime
 
 from bleak import BleakClient
 
-from waterh.bottle import Bottle, BottleScanner
-from waterh.sparky import SparkyError, SparkyPublisher
+from waterh.bottle import Bottle, BottleScanner, ReadResult
+from waterh.sparky import SparkyPublisher
 from waterh.store import Store
 from waterh.waterh_api import ApiError, WaterHApi
 
@@ -49,6 +49,10 @@ class SyncService:
             self.api.logout()
             self.last_result = None
 
+    async def forget_bottle(self):
+        async with self._lock:
+            self.store.clear_bottle()
+
     async def run(self) -> SyncResult | None:
         async with self._lock:
             if not self.api.logged_in():
@@ -58,12 +62,10 @@ class SyncService:
                 await self._check_bottle(result)
             except Exception as error:
                 result.error = f"{type(error).__name__}: {error}"
-            if self.sparky.url:
-                drinks, _ = await self.history()
-                try:
-                    await self.sparky.push(drinks)
-                except SparkyError as error:
-                    result.sparky_error = str(error)
+            try:
+                await self._publish(result)
+            except Exception as error:
+                result.sparky_error = f"{type(error).__name__}: {error}"
             self.last_result = result
             return result
 
@@ -73,11 +75,8 @@ class SyncService:
             try:
                 end = int(time.time()) + DAY
                 history = await self.api.get_logs(end - 8 * DAY, end)
-                return [
-                    (datetime.fromisoformat(entry["date_created"]).astimezone(self.api.zone), entry["amount"])
-                    for entry in history["data"]
-                ], message
-            except ApiError as error:
+                return [self._drink(entry) for entry in history["data"]], message
+            except (ApiError, KeyError, TypeError, ValueError) as error:
                 message = f"Server history unavailable: {error}"
         local = [
             (log.at.replace(tzinfo=self.api.zone), log.amount_ml)
@@ -86,8 +85,21 @@ class SyncService:
         ]
         return local, message
 
+    def _drink(self, entry: dict) -> tuple[datetime, int]:
+        water = entry.get("water_amount")
+        at = datetime.fromisoformat(entry["date_created"]).astimezone(self.api.zone)
+        return at, entry["amount"] if water is None else water
+
+    async def _publish(self, result: SyncResult):
+        if not self.sparky.url:
+            return
+        drinks, history_error = await self.history()
+        await self.sparky.push(drinks)
+        result.sparky_error = history_error or None
+
     async def _check_bottle(self, result: SyncResult):
-        device = await self.scanner.find()
+        known = self.store.load_bottle()
+        device = await self.scanner.find(known["address"] if known else None)
         if not device:
             result.error = "Bottle not found"
             return
@@ -99,18 +111,22 @@ class SyncService:
         self.store.save_bottle(device.address, name, mac)
         uploaded = False
 
-        async def on_complete(logs) -> bool:
+        async def on_complete(read) -> bool:
             nonlocal uploaded
-            result.new_logs = self.store.save_logs(mac, logs)
+            self._save(mac, read, result)
             uploaded = True
             accepted = await self._upload(mac, name, result)
-            result.cleared = accepted and bool(logs)
+            result.cleared = accepted and bool(read.total)
             return accepted
 
         read = await Bottle(device, **self.bottle_options).read(on_complete)
         if not uploaded:
-            result.new_logs = self.store.save_logs(mac, read.logs)
+            self._save(mac, read, result)
             await self._upload(mac, name, result)
+
+    def _save(self, mac: str, read: ReadResult, result: SyncResult):
+        result.new_logs = self.store.save_logs(mac, read.logs)
+        self.store.save_bad_records(mac, read.bad)
 
     async def _upload(self, mac: str, source_id: str, result: SyncResult) -> bool:
         if not self.api.logged_in():
