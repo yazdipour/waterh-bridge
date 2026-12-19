@@ -12,7 +12,7 @@ The app's API credentials and artwork are not in this repository. Extract them f
 
 ```sh
 adb shell pm path com.waterh   # find base.apk, then adb pull it
-python3 extract_apk.py base.apk
+python3 tools/extract_apk.py base.apk
 ```
 
 ## Run

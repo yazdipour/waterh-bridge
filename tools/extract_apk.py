@@ -16,7 +16,7 @@ CLASS = "com.waterh.data.payloads.RefreshAccessTokenPayload"
 DEFAULTS = r'\(i & 4\) != 0 \? "([^"]+)" : str3, \(i & 8\) != 0 \? "([^"]+)"'
 
 apk = sys.argv[1]
-root = Path(__file__).parent
+root = Path(__file__).resolve().parents[1]
 brand = root / "static/brand"
 brand.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(apk) as archive:
