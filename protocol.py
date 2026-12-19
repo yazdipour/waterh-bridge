@@ -1,5 +1,4 @@
-import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime
 
 WRITE_CHAR = "0000ffe9-0000-1000-8000-00805f9b34fb"
@@ -91,18 +90,3 @@ def parse_log_records(packet: bytes, start: int) -> list[WaterLog]:
             )
         )
     return logs
-
-
-def _encode(value):
-    if isinstance(value, datetime):
-        return value.isoformat()
-    raise TypeError(type(value))
-
-
-def to_json(result: dict) -> str:
-    plain = {
-        "status": asdict(result["status"]) if result["status"] else None,
-        "logs": [{k: v for k, v in asdict(log).items() if k != "raw"} for log in result["logs"]],
-        "expected_logs": result["expected_logs"],
-    }
-    return json.dumps(plain, default=_encode, indent=2)

@@ -1,10 +1,9 @@
 import asyncio
 import sys
 
-from bleak import BleakClient, BleakScanner
+from bleak import BleakClient
 
 import protocol
-from store import Store
 
 
 async def read(
@@ -48,20 +47,3 @@ async def read(
                 await asyncio.sleep(settle)
 
     return {"status": status, "logs": logs, "expected_logs": expected, **reports}
-
-
-async def scan(seconds: float = 8.0):
-    found = await BleakScanner.discover(timeout=seconds, return_adv=True)
-    for device, adv in found.values():
-        print(device.address, adv.rssi, device.name or adv.local_name)
-
-
-if __name__ == "__main__":
-    if sys.argv[1] == "scan":
-        asyncio.run(scan())
-    else:
-        address = sys.argv[1]
-        result = asyncio.run(read(address))
-        added = Store("waterh.db").save_logs(address, result["logs"])
-        print(protocol.to_json(result))
-        print(f"{added} new logs saved", file=sys.stderr)
