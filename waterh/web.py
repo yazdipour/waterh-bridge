@@ -31,6 +31,7 @@ class WebApp:
         get, post = self.app.get, self.app.post
         get("/", response_class=HTMLResponse)(self.index)
         get("/settings", response_class=HTMLResponse)(self.settings)
+        post("/settings/goal")(self.set_goal)
         post("/settings/sparky")(self.connect_sparky)
         post("/settings/sparky/disconnect")(self.disconnect_sparky)
         post("/settings/bottle/forget")(self.forget_bottle)
@@ -67,13 +68,14 @@ class WebApp:
         drinks, history_message = await self.service.history()
         today = datetime.now(self.api.zone).date()
         html = views.render(
-            self.api.logged_in(), drinks, today, self.service.last_result, message or history_message
+            self.api.logged_in(), drinks, today, self.service.last_result, message or history_message,
+            goal=self.store.daily_goal()
         )
         return HTMLResponse(html, status_code)
 
     def _settings_page(self, message: str = "", status_code: int = 200) -> HTMLResponse:
         html = views.render_settings(
-            self.api.logged_in(), self.service.sparky.url, self.service.bottle_mac, message
+            self.api.logged_in(), self.service.sparky.url, self.service.bottle_mac, message, goal=self.store.daily_goal()
         )
         return HTMLResponse(html, status_code)
 
@@ -82,6 +84,12 @@ class WebApp:
 
     async def settings(self):
         return self._settings_page()
+
+    async def set_goal(self, ml: int = Form(gt=0, le=99999)):
+        if not self.api.logged_in():
+            return self._settings_page(status_code=401)
+        self.store.save_daily_goal(ml)
+        return RedirectResponse("/settings", status_code=303)
 
     async def connect_sparky(self, url: str = Form(), token: str = Form()):
         if not self.api.logged_in():

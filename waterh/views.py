@@ -1,7 +1,9 @@
-from datetime import datetime
+import os
+from datetime import datetime, timedelta
 from html import escape
 from itertools import groupby
 
+from waterh.store import DEFAULT_GOAL_ML
 from waterh.sync import SyncResult
 
 
@@ -28,6 +30,31 @@ def render_history(drinks: list[tuple[datetime, int]]) -> str:
     return "".join(sections)
 
 
+def render_graph(values: list[int], today, goal: int) -> str:
+    labels = [f"{today - timedelta(days=offset):%a %d %b}" for offset in range(6, -1, -1)]
+    peak = max(values)
+    scale = max(peak, goal)
+    bars = []
+    for i, amount in enumerate(values):
+        if not amount:
+            bars.append('<span class="slot"></span>')
+            continue
+        tip = f"{labels[i]}: {amount} ml"
+        center = 100 * (i + .5) / len(values)
+        bars.append(
+            f'<span class="slot" tabindex="0" role="img" aria-label="{tip}" data-tip="{tip}" '
+            f'style="--height:{100 * amount / scale:.3f}%;--center:{center:.2f}%"></span>'
+        )
+    axis = "".join(f"<span>{label[:3]}</span>" for label in labels)
+    return (
+        f'<figure class="graph"><figcaption>Last 7 days<span>Peak: {peak} ml</span></figcaption>'
+        f'<div class="plot">{"".join(bars)}'
+        f'<span class="goal-line" style="bottom:{100 * goal / scale:.3f}%"></span></div>'
+        f'<div class="axis" aria-hidden="true">{axis}</div>'
+        f'<div class="goal">Goal: {goal:,} ml</div></figure>'
+    )
+
+
 def icon(path: str) -> str:
     return ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
             f' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>')
@@ -49,7 +76,8 @@ def layout(title: str, actions: str, body: str) -> str:
     )
 
 
-def render_settings(logged_in: bool, sparky_url: str | None, mac: str | None, message: str = "") -> str:
+def render_settings(logged_in: bool, sparky_url: str | None, mac: str | None, message: str = "",
+                    goal: int = DEFAULT_GOAL_ML) -> str:
     back = f'<a class="round" href="/" aria-label="Back">{BACK_ICON}</a>'
     if not logged_in:
         return layout("Settings", back, '<p>Log in on the <a href="/">front page</a> to see your settings.</p>')
@@ -70,13 +98,21 @@ def render_settings(logged_in: bool, sparky_url: str | None, mac: str | None, me
         f"<p>MAC {escape(mac)}</p>"
         '<form class="stack" method="post" action="/settings/bottle/forget"><button>Forget bottle</button></form>')
     return layout("Settings", back,
+                  '<details><summary>Daily water goal (ml)</summary>'
+                  '<form class="stack" method="post" action="/settings/goal">'
+                  '<label for="goal">Millilitres per day</label>'
+                  f'<input id="goal" name="ml" type="number" min="1" max="99999" value="{goal}" required>'
+                  '<button>Save goal</button></form></details>'
                   f"{notice}<details{opened}><summary>SparkyFitness</summary>{sparky_box}</details>"
-                  f"<h3>Bottle</h3>{bottle_box}"
-                  f"<h3>WaterH account</h3>{account}")
+                  f"<details><summary>Bottle</summary>{bottle_box}</details>"
+                  f"<details><summary>WaterH account</summary>{account}</details>"
+                  f'<footer><span>Version {escape(os.getenv("APP_VERSION", "dev"))}</span>'
+                  '<a href="https://github.com/yazdipour/waterh-bridge">GitHub</a>'
+                  '<a href="https://github.com/sponsors/yazdipour">Donate ♥</a></footer>')
 
 
 def render(logged_in: bool, drinks: list[tuple[datetime, int]], today, last: SyncResult | None,
-           message: str = "") -> str:
+           message: str = "", goal: int = DEFAULT_GOAL_ML) -> str:
     actions = (
         f'<form method="post" action="/refresh"><button class="round" aria-label="Refresh">{REFRESH_ICON}</button></form>'
         f'<a class="round" href="/settings" aria-label="Settings">{SETTINGS_ICON}</a>')
@@ -85,13 +121,17 @@ def render(logged_in: bool, drinks: list[tuple[datetime, int]], today, last: Syn
         '<input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required>'
         '<input name="password" type="password" placeholder="Password" aria-label="Password"'
         ' autocomplete="current-password" required><button>Log in</button></form>')
-    total = sum(amount for at, amount in drinks if at.date() == today)
     notice = f'<p class="notice" role="alert">{escape(message)}</p>' if message else ""
     if not logged_in:
         return layout("WaterH", actions, f"{notice}{login}")
+    days = [0] * 7
+    for at, amount in drinks:
+        age = (today - at.date()).days
+        if 0 <= age < 7:
+            days[6 - age] += amount
     return layout("WaterH", actions, (
-        f'{notice}<section class="today"><div><h2>Today: {total} ml</h2>'
+        f'{notice}<section class="today"><div><h2>Today: {days[-1]} ml</h2>'
         f'<p>{escape(describe_sync(last))}</p></div>'
         '<img src="/static/brand/bottle.png" alt="WaterH Boost bottle"></section>'
-        f'{render_history(drinks)}'
+        f'{render_graph(days, today, goal)}{render_history(drinks)}'
     ))

@@ -5,5 +5,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py secrets.jso[n] ./
 COPY waterh ./waterh
 COPY static ./static
-ENV HOST=0.0.0.0
+ARG VERSION=dev
+ENV HOST=0.0.0.0 APP_VERSION=$VERSION
 CMD ["python", "app.py"]

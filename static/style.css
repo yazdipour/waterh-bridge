@@ -15,6 +15,26 @@ header strong { margin-right: auto; }
 .today img { height: 13rem; width: auto; max-width: 35%; object-fit: contain; }
 h3 { display: flex; justify-content: space-between; margin: 1.75rem 0 .25rem; font-size: 1rem; }
 h3 span { color: var(--blue); }
+.graph { margin: 0; background: var(--mist); border-radius: 1.5rem; padding: 1.25rem clamp(.875rem, 4vw, 1.5rem); }
+.graph figcaption, .axis, .plot { display: flex; justify-content: space-between; }
+.graph figcaption { font-weight: 700; flex-wrap: wrap; }
+.graph figcaption span { color: var(--deep); font-size: .875rem; }
+.plot { position: relative; height: 8rem; margin: 1rem 0 .35rem; border-block: 1px solid #c3dced;
+        background: linear-gradient(transparent 49.5%, #c3dced 50%, transparent 50.5%); }
+.slot { flex: 1; display: flex; justify-content: center; align-items: end; }
+.slot[data-tip]::before { content: ""; height: var(--height); min-height: 2px; width: 70%;
+                          border-radius: 4px 4px 0 0; background: var(--blue); }
+.slot:is(:hover, :focus)::before { background: var(--deep); }
+.slot[data-tip]:is(:hover, :focus)::after { content: attr(data-tip); position: absolute; z-index: 2;
+    bottom: calc(var(--height) + .4rem); left: clamp(5.75rem, var(--center), 100% - 5.75rem);
+    transform: translateX(-50%); width: max-content; max-width: min(100%, 11.5rem); pointer-events: none;
+    padding: .4rem .65rem; background: var(--ink); color: white; border-radius: .5rem; font-size: .75rem; }
+.goal-line { position: absolute; width: 100%; border-top: 2px dashed var(--deep); pointer-events: none; }
+.goal { margin-top: 1rem; font-size: .875rem; font-weight: 700; color: var(--deep); }
+.goal::before { content: ""; display: inline-block; width: 1.2rem;
+    vertical-align: middle; margin-right: .4rem; border-top: 2px dashed; }
+.axis { color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.axis span { flex: 1; text-align: center; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { display: flex; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--mist);
      font-variant-numeric: tabular-nums; }
@@ -29,3 +49,6 @@ button { border: 0; background: var(--deep); color: var(--white); font-weight: 7
 .notice { color: #a3261b; }
 details { margin: 1.5rem 0; padding: 0 1rem; border: 1px solid #b7cbdc; border-radius: 1rem; }
 summary { padding: 1rem 0; font-weight: 700; cursor: pointer; }
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem 1.25rem;
+         padding: 1rem 0 2rem; border-top: 1px solid var(--mist); color: var(--muted); font-size: .875rem; }
+footer a { padding: .625rem 0; color: var(--deep); font-weight: 700; text-underline-offset: .2em; }

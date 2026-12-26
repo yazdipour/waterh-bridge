@@ -1,10 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
 import app
-from waterh import protocol
+from waterh import protocol, views
 from waterh.store import Store
 from tests.fake_sparky import FakeSparky
 from tests.fakes import FakeBottle, FakeScanner, FakeServer
@@ -88,6 +88,7 @@ def test_front_page_shows_server_history_and_todays_total(tmp_path):
     server.history = [entry(145), entry(30)]
     page = client.post("/login", data={"email": "me@example.com", "password": "pw"}).text
     assert "Today: 175 ml" in page
+    assert "Peak: 175 ml" in page
     assert "145 ml" in page
     assert "12:00" in page
 
@@ -95,9 +96,23 @@ def test_front_page_shows_server_history_and_todays_total(tmp_path):
 def test_front_page_uses_stylesheet_and_bottle_image(tmp_path):
     client, _ = make(tmp_path)
     page = client.post("/login", data={"email": "me@example.com", "password": "pw"}).text
+    assert "Last 7 days" in page
+    assert 'name="period"' not in page
     assert 'href="/static/style.css"' in page
     assert 'src="/static/brand/bottle.png"' in page
     assert client.get("/static/style.css").headers["content-type"].startswith("text/css")
+
+
+def test_weekly_chart_includes_last_seven_local_dates_without_todays_sips():
+    today = datetime(2026, 1, 3)
+    drinks = [(today - timedelta(days=age), ml) for age, ml in [(1, 20), (1, 50), (6, 45), (7, 100)]]
+    page = views.render(True, drinks, today.date(), None)
+    assert "Today: 0 ml" in page
+    assert "Last 7 days" in page
+    assert "Peak: 70 ml" in page
+    assert "Sun 28 Dec: 45 ml" in page
+    assert "Fri 02 Jan: 70 ml" in page
+    assert "Sat 27 Dec: 100 ml" not in page
 
 
 def test_history_is_grouped_by_day_with_daily_total(tmp_path):
@@ -145,6 +160,30 @@ def log_in(client, email="me@example.com"):
 def connect(client, token="key"):
     log_in(client)
     return client.post("/settings/sparky", data={"url": "http://sparky.local", "token": token})
+
+
+def test_goal_setting_and_bar_tooltips(tmp_path):
+    client, server = make(tmp_path)
+    assert client.post("/settings/goal", data={"ml": 2500}).status_code == 401
+    server.history = [entry(200)]
+    page = client.post("/login", data={"email": "me@example.com", "password": "pw"}).text
+    assert "Goal: 2,000 ml" in page
+    today = datetime.now(ZoneInfo("Europe/Berlin"))
+    assert f'data-tip="{today:%a %d %b}: 200 ml"' in page
+    assert client.post("/settings/goal", data={"ml": 0}).status_code == 422
+    settings = client.post("/settings/goal", data={"ml": 2500}).text
+    assert 'value="2500"' in settings
+    page = client.get("/").text
+    assert "<progress" not in page
+    assert 'class="goal-line"' in page
+    assert "Goal: 2,500 ml" in page
+
+
+def test_settings_show_app_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_VERSION", "0.0.2")
+    client, _ = make(tmp_path)
+    client.post("/login", data={"email": "me@example.com", "password": "pw"})
+    assert "Version 0.0.2" in client.get("/settings").text
 
 
 def test_settings_has_sparkyfitness_form(tmp_path):
@@ -210,7 +249,13 @@ def test_sparkyfitness_box_is_collapsed_by_default(tmp_path):
     client, _ = make(tmp_path)
     client.post("/login", data={"email": "me@example.com", "password": "pw"})
     page = client.get("/settings").text
+    assert "<details><summary>Daily water goal (ml)</summary>" in page
     assert "<details><summary>SparkyFitness</summary>" in page
+    assert "<details><summary>Bottle</summary>" in page
+    assert "<details><summary>WaterH account</summary>" in page
+    assert "Version dev" in page
+    assert 'href="https://github.com/yazdipour/waterh-bridge">GitHub</a>' in page
+    assert 'href="https://github.com/sponsors/yazdipour">Donate ♥</a>' in page
 
 
 def test_connected_sparkyfitness_shows_disconnect_instead_of_form(tmp_path):

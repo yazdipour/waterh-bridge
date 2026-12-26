@@ -4,7 +4,13 @@ from pathlib import Path
 
 from waterh import protocol
 
+DEFAULT_GOAL_ML = 2000
+
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS daily_goal (
+    account INTEGER PRIMARY KEY,
+    ml INTEGER NOT NULL CHECK (ml > 0)
+);
 CREATE TABLE IF NOT EXISTS water_log (
     account INTEGER NOT NULL,
     address TEXT NOT NULL,
@@ -108,6 +114,14 @@ class Store:
     def load_tokens(self) -> dict | None:
         row = self.connection.execute("SELECT access_token, refresh_token, user_id FROM token").fetchone()
         return dict(zip(("access_token", "refresh_token", "user_id"), row)) if row else None
+
+    def daily_goal(self) -> int:
+        row = self.connection.execute("SELECT ml FROM daily_goal WHERE account = ?", (self.account(),)).fetchone()
+        return row[0] if row else DEFAULT_GOAL_ML
+
+    def save_daily_goal(self, ml: int):
+        with self.connection:
+            self.connection.execute("INSERT OR REPLACE INTO daily_goal VALUES (?, ?)", (self.account(), ml))
 
     def clear_tokens(self):
         with self.connection:
